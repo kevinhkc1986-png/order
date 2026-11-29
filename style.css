@@ -140,6 +140,7 @@ label.field { display: block; margin: 12px 0 6px; font-weight: 600; }
 .qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; }
 .qty button { width: 42px; height: 40px; border: 0; background: none; font-size: calc(20px * var(--fs)); }
 .qty span { min-width: 32px; text-align: center; font-weight: 600; }
+#lineNote { margin-top: 12px; } /* 第 104 步：拿掉「備註（選填）」標題後跟數量隔開 */
 
 /* 購物車、確認 */
 .line { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -244,8 +245,6 @@ body.proxying .cd-banner { top: 100px; }
 .guide-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
 .guide-dots span.on { background: var(--brand); }
 .guide-link { margin: 4px 0 0; }
-.edit-hint { color: var(--brand); margin: 6px 0 0; }
-.edit-hint.muted { color: var(--muted); }
 .spare-note { color: var(--warn); margin: 4px 0 0; } /* 第 58 步：取消的單已付，重新點會抵用 */
 .touch-note { color: #8a5a00; background: #fff6e0; border-radius: 6px; padding: 4px 8px; margin: 6px 0 0; } /* 第 91 步：行政幫你改過／取消了 */
 
@@ -400,7 +399,6 @@ details.wallet-card[open] > summary { margin-bottom: 6px; }
   font-size: calc(15px * var(--fs)); font-weight: 600; text-align: left; margin: 0 0 10px;
 }
 .switch-store small { color: var(--muted); font-weight: 400; }
-.next-ask { margin: 4px 0 6px; }
 .next-row { margin-top: 0; }
 .hello-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
 .hello-row > p { margin: 0; flex: 1; min-width: 0; }
