@@ -738,8 +738,7 @@
         return;
       }
       S.home = d;
-      var el = document.getElementById('pendingCheck'); // 只更新時間，不重畫（姓名欄正在打字也不會被清掉）
-      if (el) el.textContent = '⟳ 每 ' + (PENDING_POLL_MS / 1000) + ' 秒自動檢查一次（上次檢查時間 ' + pendingLast + '）';
+      // 第 104 步：拿掉「每 30 秒自動檢查」說明，不重畫（姓名欄正在打字也不會被清掉）
       startPendingPoll();
     }).catch(function () { pendingBusy = false; startPendingPoll(); }); // 網路不穩就下次再查，不跳錯誤
   }
@@ -753,7 +752,7 @@
   function renderHome() {
     $title.textContent = 'YK中午吃什麼-點餐系統';
     var u = S.home.user;
-    var hello = '<p class="muted small">' + esc(S.home.today) + '　你好，' + esc(u.realName || u.lineName || '') +
+    var hello = '<p class="muted small">' + esc(S.home.today) + '　' + esc(u.realName || u.lineName || '') +
       (S.forId ? '　<b>（正在幫 ' + esc(S.forName) + ' 點）</b>' : '') +
       (S.homeStale ? '　<span class="tag" id="staleTag"' + (S.staleShow ? '' : ' hidden') + '>更新中…</span>' : '') + '</p>'; // 第 16 步：先顯示上次的首頁時；第 47 步：超過 2 秒才出現
     // 第 83 步截止提醒；第 99 步「Aa 大字」一律出現（幫別人點時也有）
@@ -766,9 +765,8 @@
       $view.innerHTML = hello +
         '<div class="card">' +
         (pending
-          ? '<h2>已送出申請</h2><p>等待核准後就可以點餐。</p>' + // 第 42 步
-            '<p class="muted small" id="pendingCheck">⟳ 每 ' + (PENDING_POLL_MS / 1000) + ' 秒自動檢查一次（上次檢查時間 ' + esc(pendingLast) + '）</p>'
-          : '<h2>第一次使用</h2><p>請填寫你的姓名送出申請，行政核准後就可以點餐。</p>') +
+          ? '<h2>已送出申請，等行政核准</h2>' // 第 42 步；第 104 步：拿掉自動檢查說明
+          : '<h2>第一次使用</h2>') + // 第 104 步：拿掉說明句，欄位和按鈕自己說明
         '<label class="field" for="realName">姓名</label>' +
         '<input id="realName" type="text" maxlength="20" autocomplete="name" value="' + esc(u.realName || '') + '" placeholder="例如：王小明">' +
         '<div class="btn-row"><button class="btn primary" data-act="apply">' + (pending ? '更新姓名' : '送出申請') + '</button></div>' +
@@ -819,13 +817,12 @@
       return '<div class="card">' +
         '<div class="row"><span class="tag type">' + esc(s.type) + '</span>' +
         (s.late ? '<span class="tag warn">已截止・行政補單</span>' // 第 20 步
-          : s.open ? '<span class="tag open">開放中・' + esc(s.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') + '</div>' +
+          : s.open ? '<span class="tag open">' + esc(s.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') + '</div>' +
         '<h2 style="margin-top:8px">' + esc(s.storeName) + '</h2>' + progressLine(s) + notice + touchLine(s) + // 第 62 步；第 91 步
-        (o ? '<p class="small">' + esc(who) + '已點餐：<b>$' + o.total + '</b>　' + payTag(o) + '</p>' // 第 40 步
-           : '<p class="small muted">' + esc(who) + (s.open ? '還沒點餐' : '這團沒有點餐') + '</p>') +
+        (o ? '<p class="small">已點 <b>$' + o.total + '</b>　' + payTag(o) + '</p>' : '') + // 第 40 步；第 104 步：沒點就不寫，按鈕自己說明
         (!o && s.spare > 0 ? '<p class="small spare-note">取消的單已付 $' + esc(s.spare) + '，' + (s.open ? '截止前重新點會自動抵用；不點了' : '') + '請找行政退錢</p>' : '') + // 第 58 步
-        (draftN ? '<div class="cart-pending">⚠ 購物車有 ' + draftN + ' 份' + (o ? '修改' : '') + '<b>還沒送出</b>，按「' + (o ? '修改訂單' : '繼續點餐') + '」→「送出訂單」才算點好</div>' : '') + // 第 31 步：紅框
-        editHint(s, o) + // 第 25 步
+        (draftN ? '<div class="cart-pending">⚠ 購物車有 ' + draftN + ' 份' + (o ? '修改' : '') + '<b>還沒送出</b></div>' : '') + // 第 31 步：紅框
+        // 第 104 步：拿掉 editHint（截止時間已在標籤、按鈕已在下面）
         '<div class="btn-row">' + btns + '</div></div>';
     }).join('') + voteCard() + guideLink(); // 第 46 步
     maybeShowGuide(); // 第 25 步
@@ -866,9 +863,9 @@
     var w = S.home && S.home.wallet;
     if (!w) return '';
     return '<div class="card wallet-card"><div class="row"><span>💜 ' + (S.forId ? esc(S.forName) + ' 的' : '') + '儲值餘額</span><b class="wallet-amt">$' + esc(w.balance) + '</b></div>' +
-      '<p class="small muted" style="margin:2px 0 0">' + (w.paused ? WALLET_PAUSED : '要儲值請把現金交給行政；付款時跟行政說「用儲值扣」。') + '</p></div>'; // 第 71 步修正2：關閉時暫停說明
+      (w.paused ? '<p class="small muted" style="margin:2px 0 0">' + WALLET_PAUSED + '</p>' : '') + '</div>'; // 第 71 步修正2；第 104 步：開放時不寫說明
   }
-  var WALLET_PAUSED = '儲值暫停使用，餘額保留，重新開放後可繼續用；要退款請找行政。'; // 第 71 步修正2（紅隊 S6）
+  var WALLET_PAUSED = '儲值暫停，餘額保留；要退款請找行政。'; // 第 104 步縮短 // 第 71 步修正2（紅隊 S6）
 
   // 第 40 步：付款標籤。credit＝改單前已付、可以抵用的錢（第 39 步後端給的）
   function payTag(o) {
@@ -894,13 +891,6 @@
     }).join('');
   }
 
-  // 第 25 步：已點餐時，按鈕上方說明還能不能改
-  function editHint(s, o) {
-    if (!o) return '';
-    if (s.late) return '<p class="small edit-hint">已截止，行政可以補單或更改</p>';
-    if (s.open) return '<p class="small edit-hint">' + esc(s.cutoff) + ' 截止前都可以修改或取消</p>';
-    return '<p class="small edit-hint muted">已截止</p>'; // 第 31 步：拿掉「要更改請找行政」
-  }
 
   /* ---------- 第 46 步：投票 ---------- */
 
@@ -1004,13 +994,11 @@
         }).join('') + '</select>';
     }
     var html = '<div class="card"><h2>我要回報</h2>' +
-      '<label class="field">類型</label><div class="fb-seg">' + types + '</div>' + stores +
-      '<label class="field" for="fbText">內容</label>' +
-      '<textarea id="fbText" rows="4" maxlength="' + FB_MAX + '" placeholder="' +
+      '<div class="fb-seg">' + types + '</div>' + stores + // 第 104 步：拿掉「類型」「內容」標題
+      '<textarea id="fbText" aria-label="內容" rows="4" maxlength="' + FB_MAX + '" placeholder="' +
       (f.type === '菜單錯誤' ? '例：排骨飯價錢不對、少了某個選項' : '想說的話都可以寫在這裡') + '">' + esc(f.text) + '</textarea>' +
       '<div class="fb-count" id="fbCount">' + f.text.length + ' / ' + FB_MAX + '</div>' +
-      '<div class="btn-row"><button class="btn primary" data-act="fbSend">送出</button></div>' +
-      '<p class="small muted" style="margin:8px 0 0">送出後不能修改，回覆會顯示在下面。</p></div>';
+      '<div class="btn-row"><button class="btn primary" data-act="fbSend">送出</button></div></div>'; // 第 104 步：拿掉說明句
 
     html += '<div class="fb-sect">我的回報</div>';
     if (!d.items.length) html += '<p class="center muted">還沒有回報紀錄。</p>';
@@ -1331,12 +1319,12 @@
         : m.session.open ? '<span class="tag open">' + esc(m.session.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') +
       (publicNote(m.store.note) ? '<p class="small muted">' + esc(publicNote(m.store.note)) + '</p>' : '') + menuImageLinks(m.store.menuImages) + '</div>'; // 第 69 步
     head += switchStoreHtml(m); // 第 83 步：切換到另一家（購物車暫存保留）
-    if (m.myOrder && m.session.open) head += '<div class="notice">你正在修改訂單，送出後會取代原本的訂單（$' + m.myOrder.total + '）。</div>';
+    if (m.myOrder && m.session.open) head += '<div class="notice">修改中・原訂單 $' + m.myOrder.total + '</div>';
     if (m.session.notice) head += '<div class="notice">公告：' + esc(m.session.notice) + '</div>';
-    if (m.session.canceled) head += '<div class="notice">這一團已經取消，只能看菜單。</div>';
-    else if (!m.session.open) head += '<div class="notice">這一團已經截止，只能看菜單。</div>';
+    if (m.session.canceled) head += '<div class="notice">已取消，只能看菜單</div>';
+    else if (!m.session.open) head += '<div class="notice">已截止，只能看菜單</div>';
 
-    if (m.session.late) head += '<div class="notice">這一團已經截止，你是行政，可以幫忙補單或改單。</div>';
+    // 第 104 步：拿掉行政補單說明（標籤已寫「已截止・行政補單」）
     // 第 49 步修正 2：看得到意見回饋的人，菜單頁多一個「回報這家菜單」（自動帶店名、類型菜單錯誤）
     if (S.home && S.home.fb && !S.forId) head += '<p class="fb-menu-link"><button class="link-btn" data-act="fbMenu">回報這家菜單有錯</button></p>';
     // 第 61 步：一句話點餐（改單時也有，「再加一杯」從目前的單開始）
@@ -1350,7 +1338,7 @@
     }).join('') + '</nav>' : '';
     // 第 18 步：搜尋框和分類列一起固定在頂端
     var tools = '<div class="menu-tools" id="menuTools"><div class="search">' +
-      '<input id="menuSearch" type="search" placeholder="搜尋品項，例如：雞腿、紅茶" autocomplete="off" value="' + esc(S.search || '') + '">' +
+      '<input id="menuSearch" type="search" placeholder="搜尋品項" autocomplete="off" value="' + esc(S.search || '') + '">' +
       '<button class="search-clear" data-act="clearSearch" aria-label="清除搜尋"' + (S.search ? '' : ' hidden') + '>×</button></div>' +
       chips + '</div>';
 
@@ -1419,9 +1407,10 @@
   }
 
   function ruleText(g) {
-    if (g.single) return g.required ? '必選・選 1' : '可不選・最多 1';
-    if (g.min === g.max) return '必選・選 ' + g.min;
-    return g.min ? '選 ' + g.min + '～' + g.max : '可不選・最多 ' + g.max;
+    // 第 104 步：標籤縮短
+    if (g.single) return g.required ? '必選' : '';
+    if (g.min === g.max) return '必選 ' + g.min;
+    return g.min ? '選 ' + g.min + '～' + g.max : '最多 ' + g.max;
   }
 
   function groupOk(g, ids) {
@@ -1462,17 +1451,16 @@
       groups.map(function (g) {
         var bad = draft.tried && !groupOk(g, draft.optionIds);
         return '<div class="group' + (bad ? ' bad' : '') + '"><div class="group-head"><b>' + esc(g.name) + '</b>' +
-          '<span class="tag' + (g.required ? ' warn' : '') + '">' + ruleText(g) + '</span></div><div class="opts">' +
+          (ruleText(g) ? '<span class="tag' + (g.required ? ' warn' : '') + '">' + ruleText(g) + '</span>' : '') + '</div><div class="opts">' + // 第 104 步：選填單選不掛標籤
           g.options.map(function (o) {
             var on = draft.optionIds.indexOf(o.id) >= 0;
             return '<button class="opt' + (on ? ' on' : '') + '" data-sact="opt" data-g="' + esc(g.id) + '" data-o="' + esc(o.id) + '" aria-pressed="' + on + '">' +
               esc(o.name) + (o.price ? '<small>+' + o.price + '</small>' : '') + '</button>';
           }).join('') + '</div></div>';
       }).join('') +
-      '<div class="group"><div class="group-head"><b>數量</b></div>' + // 第 36 步：拿掉「最多 20 份」標籤（上限仍保留）
+      '<div class="group">' + // 第 36 步：拿掉「最多 20 份」標籤；第 104 步：拿掉「數量」標題
       '<div class="qty"><button data-sact="dec" aria-label="減少">−</button><span>' + draft.qty + '</span><button data-sact="inc" aria-label="增加">＋</button></div></div>' +
-      '<label class="field" for="lineNote">備註（選填）</label>' +
-      '<input id="lineNote" type="text" maxlength="50" value="' + esc(draft.note) + '" placeholder="例如：飯少、不要香菜">' +
+      '<input id="lineNote" type="text" maxlength="50" value="' + esc(draft.note) + '" placeholder="備註，例如：飯少、不要香菜" aria-label="備註">' + // 第 104 步：標題併進提示字
       '<div class="sheet-foot btn-row"><button class="btn" data-sact="close">取消</button>' + // 第 40 步：固定在視窗底部
       '<button class="btn primary" data-sact="save">' + (draft.index != null ? '更新' : '加入購物車') + '　$' + linePrice(draft) + '</button></div>';
   }
@@ -1571,16 +1559,15 @@
     if (!S.cart.length) {
       $view.innerHTML = '<div class="card center"><p>購物車是空的。</p><button class="btn" data-act="back">回菜單</button></div>';
     } else {
-      $view.innerHTML = (S.forId ? '<div class="notice">這張單會記在 <b>' + esc(S.forName) + '</b> 名下，並註明是行政代點。</div>' : '') + // 第 20 步
+      $view.innerHTML = (S.forId ? '<div class="notice">記在 <b>' + esc(S.forName) + '</b> 名下（行政代點）</div>' : '') + // 第 20 步
         (S.lateFail ? lateFailHtml()
-          : '<div class="notice unsent">⚠ 還沒送出喔！確認品項和金額後，按下方「' + (m.myOrder ? '送出修改' : '送出訂單') + '」才算點好。</div>') + // 第 40 步
+          : '<div class="notice unsent">⚠ 還沒送出</div>') + // 第 40 步
         '<div class="card"><div class="row"><h2>' + esc(m.store.name) + '</h2><span class="tag type">' + esc(m.session.type) + '</span></div>' +
-        '<p class="small muted">' + esc(m.session.date) + '・' + esc(m.session.cutoff) + ' 截止・訂購人 ' + esc(m.userName || '') + '</p>' +
+        '<p class="small muted">' + esc(m.session.cutoff) + ' 截止</p>' + // 第 104 步：拿掉日期、訂購人
         S.cart.map(function (l, i) { return lineHtml(l, i, true); }).join('') +
         '<div class="total-row"><span>總金額</span><span>$' + cartTotal() + '</span></div></div>' +
         (isWhole(cartTotal()) ? '' : '<div class="notice">' + wholeMsg() + '才能送出。</div>') +
-        '<button class="btn block" data-act="back">＋ 繼續加點</button>' +
-        '<p class="small muted center-text">送出後，截止前仍可回首頁修改或取消。</p>';
+        '<button class="btn block" data-act="back">＋ 繼續加點</button>'; // 第 104 步：拿掉說明句
     }
     var stale = S.cart.some(function (l) { return l.stale; });
     var odd = !isWhole(cartTotal());
@@ -1730,8 +1717,7 @@
   function renderHistory() {
     var d = S.history;
     $title.textContent = d.forName ? d.forName + ' 的訂單' : '我的訂單'; // 第 20 步
-    var html = '<div class="card"><div class="row"><span>尚未付款</span><b style="font-size:calc(22px * var(--fs))">$' + d.unpaid + '</b></div>' +
-      '<p class="small muted" style="margin:4px 0 0">只計算有效且尚未付款的訂單，' + (d.wallet && !d.wallet.paused ? '可以付現金，或請行政從儲值扣。' : '現金請交給行政。') + '</p></div>';
+    var html = '<div class="card"><div class="row"><span>尚未付款</span><b style="font-size:calc(22px * var(--fs))">$' + d.unpaid + '</b></div></div>'; // 第 104 步：拿掉說明句
     if (d.wallet) html += walletHistCard(d.wallet); // 第 71 步：儲值餘額＋明細
     if (!d.orders.length) html += '<p class="center muted">還沒有訂單紀錄。</p>';
     html += d.orders.map(function (o) {
@@ -1762,19 +1748,17 @@
     $view.innerHTML = '<div class="card done">' +
       '<div class="done-mark" aria-hidden="true">✓</div>' +
       '<h2 class="center-text">' + (d.edited ? '訂單已修改' : '訂單已送出') + '</h2>' +
-      '<p class="center-text small muted">' + esc(m.session.type) + '・' + esc(m.store.name) + '・訂購人 ' + esc(m.userName || '') + '</p>' +
+      '<p class="center-text small muted">' + esc(m.store.name) + '</p>' + // 第 104 步
       d.lines.map(function (l, i) { return lineHtml(l, i, false); }).join('') +
       '<div class="total-row"><span>總金額</span><span>$' + d.total + '</span></div></div>' +
       (d.shown != null ? '<div class="notice">價格剛更新：購物車顯示 $' + d.shown + '，實際金額 $' + d.total + '（以這個為準）。</div>' : '') + // 第 53 步紅隊 3
-      (S.forId ? '<div class="notice">已記在 ' + esc(S.forName) + ' 名下（行政代點）。</div>'
-        : '<div class="notice">' + esc(m.session.cutoff) + ' 截止前都可以回首頁修改或取消。餐點送到後再付錢給行政。</div>') +
+      (S.forId ? '<div class="notice">已記在 ' + esc(S.forName) + ' 名下（行政代點）</div>' : '') + // 第 104 步：拿掉自己點的說明句
       (S.forId // 第 40 步：代點送出後問要繼續幫對方點，還是改回自己
         ? (next ? '<button class="btn block" data-act="menu" data-id="' + esc(next.id) + '">接著幫 ' + esc(S.forName) + ' 點' + esc(next.type) + '：' + esc(next.storeName) + '</button><div style="height:8px"></div>' : '') +
           '<div class="btn-row"><button class="btn" data-act="home">繼續幫 ' + esc(S.forName) + ' 點</button>' +
           '<button class="btn primary" data-act="proxyOff">改回自己</button></div>'
         // 第 83 步：只點一家的人不要被大綠鈕催：「不用，回首頁」和「點另一家」並排一樣大；兩家都點好了只剩回首頁
-        : next ? '<p class="small muted center-text next-ask">要不要也點' + esc(next.type) + '？</p>' +
-          '<div class="btn-row next-row"><button class="btn" data-act="home">不用，回首頁</button>' +
+        : next ? '<div class="btn-row next-row"><button class="btn" data-act="home">回首頁</button>' + // 第 104 步：拿掉「要不要也點」問句
           '<button class="btn" data-act="menu" data-id="' + esc(next.id) + '">' + typeIcon(next.type) + ' 點' + esc(next.type) + '</button></div>'
         : '<button class="btn block" data-act="home">回首頁</button>');
   }
@@ -1800,9 +1784,9 @@
     if (!m.session.open) return '';
     var o = otherOpenSession(m.session.id);
     if (!o) return '';
-    var st = o.myOrder ? '已點 $' + o.myOrder.total : (draftCount(o.id) ? '購物車還沒送出' : '購物車會保留');
+    var st = o.myOrder ? '已點 $' + o.myOrder.total : (draftCount(o.id) ? '購物車還沒送出' : '');
     return '<button class="switch-store" data-act="switchStore" data-id="' + esc(o.id) + '">' +
-      '<span>' + typeIcon(o.type) + ' 切換到' + esc(o.type) + '：' + esc(o.storeName) + ' <small>（' + esc(st) + '）</small></span><span aria-hidden="true">›</span></button>';
+      '<span>' + typeIcon(o.type) + ' 切換到' + esc(o.type) + '：' + esc(o.storeName) + (st ? ' <small>（' + esc(st) + '）</small>' : '') + '</span><span aria-hidden="true">›</span></button>';
   }
 
   function switchStore(id) {
@@ -1972,7 +1956,7 @@
         var extra = [ot, l.note].filter(Boolean).join('；');
         return esc(l.name) + ' × ' + l.qty + (extra ? '（' + esc(extra) + '）' : '');
       }).join('、') + '</p>' +
-      '<div class="btn-row"><button class="btn" data-act="reorder">一鍵加入購物車</button></div></div>';
+      '<div class="btn-row"><button class="btn" data-act="reorder">加入購物車</button></div></div>';
   }
 
   function addLastOrder() {
@@ -2076,7 +2060,7 @@
     if (!lineValid(line)) { toast('請選一下「' + item.name + '」的選項'); return openItem(line.itemId, null); }
     S.cart.push(line);
     var ot = isDrink() ? shortOpt(line) : optText(line); // 紅隊 3：說清楚加了什麼選項
-    toast('已加入 ' + item.name + (ot ? '（' + ot + '）' : '') + '，要改到購物車按修改');
+    toast('已加入 ' + item.name + (ot ? '（' + ot + '）' : '')); // 第 104 步：拿掉「要改到購物車按修改」
     render();
   }
 
@@ -2095,7 +2079,7 @@
     var word = isDrink() ? '喝' : '吃';
     if (!S.pickOpen) {
       var first = hotTop()[0]; // 紅隊 2：收起時直接露出第 1 名
-      var more = first ? '大家最常點：' + esc(itemOf(first.itemId).name) + ' ›' : '點我看推薦 ›';
+      var more = first ? esc(itemOf(first.itemId).name) + ' ›' : '›';
       return '<button class="card pick-fold" data-act="pickOpen"><span class="pick-q">🤔 不知道' + word + '什麼？</span><span class="pick-more">' + more + '</span></button>';
     }
     var top = hotTop();
@@ -2111,7 +2095,7 @@
     return '<div class="card pick"><div class="row"><h3>🤔 不知道' + word + '什麼？</h3>' +
       '<button class="link-btn" data-act="pickClose">收起</button></div>' +
       (rows ? '<div class="pick-sec"><b>大家最常點</b>' + rows + '</div>' : '') +
-      '<button class="btn dice" data-act="pick">🎲 幫我選（' + (isDrink() ? '選種類、甜度冰量' : '選想吃的類別') + '）</button></div>';
+      '<button class="btn dice" data-act="pick">🎲 幫我選</button></div>';
   }
 
   /* ----- 幫我選視窗 ----- */
@@ -2177,7 +2161,6 @@
     var p = pickPrefs();
     var r = pickRec();
     var drink = isDrink();
-    var word = drink ? '喝' : '吃';
     var cands = pickCandidates();
     var chip = function (attr, on, label) {
       return '<button class="opt' + (on ? ' on' : '') + '" ' + attr + ' aria-pressed="' + on + '">' + esc(label) + '</button>';
@@ -2185,30 +2168,29 @@
 
     var html = '<div class="row"><h2>🎲 幫我選</h2><button class="btn pick-x" data-pact="close">關閉</button></div>';
     if (drink) {
-      html += '<div class="group"><div class="group-head"><b>想喝的種類</b><span class="tag">可多選，沒選就是都可以</span></div><div class="opts">' +
+      html += '<div class="group"><div class="group-head"><b>想喝的種類</b></div><div class="opts">' +
         kindsHere().map(function (k) {
           return chip('data-pact="kind" data-v="' + esc(k) + '"', p.kinds.indexOf(k) >= 0, k);
-        }).join('') + '</div><p class="small muted" style="margin:6px 0 0">種類是看品名判斷的，少數飲料可能歸錯。</p></div>';
-      html += '<div class="group"><div class="group-head"><b>甜度</b><span class="tag">抽到哪杯都照這個</span></div><div class="opts">' +
+        }).join('') + '</div></div>'; // 第 104 步：拿掉說明
+      html += '<div class="group"><div class="group-head"><b>甜度</b></div><div class="opts">' +
         chip('data-pact="sweet" data-v=""', !p.sweet, '不指定') +
         PICK_SWEET.map(function (s) { return chip('data-pact="sweet" data-v="' + esc(s) + '"', p.sweet === s, s); }).join('') + '</div></div>' +
         '<div class="group"><div class="group-head"><b>冰量</b></div><div class="opts">' +
         chip('data-pact="ice" data-v=""', !p.ice, '不指定') +
         PICK_ICE.map(function (s) { return chip('data-pact="ice" data-v="' + esc(s) + '"', p.ice === s, s); }).join('') + '</div></div>';
     }
-    if (!drink) html += '<div class="group"><div class="group-head"><b>想吃的類別</b><span class="tag">可多選，沒選就是都可以</span></div><div class="opts">' +
+    if (!drink) html += '<div class="group"><div class="group-head"><b>想吃的類別</b></div><div class="opts">' +
       kindsHere().map(function (k) {
         return chip('data-pact="kind" data-v="' + esc(k) + '"', p.kinds.indexOf(k) >= 0, k);
-      }).join('') + '</div><p class="small muted" style="margin:6px 0 0">類別是看品名判斷的，少數品項可能歸錯。設定會記在這支手機。</p></div>';
+      }).join('') + '</div></div>'; // 第 104 步：拿掉說明
 
     var res = r.itemId ? itemOf(r.itemId) : null;
     if (res) {
       var line = { itemId: r.itemId, optionIds: (r.optionIds || []).slice(), qty: 1, note: '', stale: false };
       if (!lineValid(line)) line = pickLine(r.itemId);
-      html += '<div class="result"><div class="small muted">今天就' + word + '這個吧</div>' +
+      html += '<div class="result">' + // 第 104 步：拿掉「今天就吃這個吧」
         '<div class="row"><span class="nm">' + esc(res.name) + '</span><b class="pr">$' + linePrice(line) + '</b></div>' +
-        (optText(line) ? '<div class="small muted">' + esc(optText(line)) + '</div>' : '') +
-        '<div class="small muted">符合條件的有 ' + cands.length + ' 樣</div></div>';
+        (optText(line) ? '<div class="small muted">' + esc(optText(line)) + '</div>' : '') + '</div>'; // 第 104 步：拿掉符合幾樣
     }
     if (!cands.length) {
       html += '<div class="notice" style="margin:16px 0 0">沒有符合的品項，' + (drink ? '多選幾個種類試試。' : '多選幾個類別試試。') + '</div>';
@@ -2733,7 +2715,7 @@
     var say = S.say || { text: '', rows: [] };
     var rows = say.rows || [];
     var html = '<div class="card say" id="sayCard"><div class="row"><b>💬 一句話點餐</b>' +
-      '<span class="small muted">可按鍵盤麥克風用說的</span></div>' +
+      '</div>' +
       '<div class="say-in"><input id="sayText" type="text" maxlength="200" enterkeyhint="go" autocomplete="off" placeholder="例如：大杯珍奶三分微冰" value="' + esc(say.text) + '">' +
       '<button class="btn primary" data-act="sayGo">幫我填</button></div>';
     if (!rows.length) return html + '</div>';
