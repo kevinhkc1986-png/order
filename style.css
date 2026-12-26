@@ -1,15 +1,18 @@
 :root {
-  --bg: #f5f6f8;
+  --bg: #f2f0eb;
   --card: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --brand: #06a35a;
+  --text: #212121;
+  --muted: #5e5d5b;
+  --line: #e2ded6;
+  --brand: #00754a;
   --brand-ink: #ffffff;
-  --brand-soft: #e6f6ee;
-  --warn: #b45309;
-  --warn-soft: #fff4e5;
+  --brand-soft: #e3f0ea;
+  --warn: #7a4b00;
+  --warn-soft: #fdecb8;
   --danger: #c62828;
+  --house: #1e3932;
+  --on-house: #d4e9e2;
+  --title: #006241;
   --radius: 12px;
   --fs: 1;
 }
@@ -360,7 +363,7 @@ details.wallet-card > summary { list-style: none; cursor: pointer; }
 details.wallet-card > summary::-webkit-details-marker { display: none; }
 details.wallet-card[open] > summary { margin-bottom: 6px; }
 .wallet-row { padding: 4px 0; border-top: 1px dashed #e9d7f7; }
-.wallet-row .neg { color: #c62828; } .wallet-row .pos { color: #06a35a; }
+.wallet-row .neg { color: #c62828; } .wallet-row .pos { color: var(--brand); }
 .tag.wal { background: #f3e8fd; color: #6a1b9a; }
 
 .switch-store {
@@ -388,3 +391,48 @@ html.big .btn { min-height: 52px; }
 html.big .opt { min-height: 50px; }
 html.big .qty button { width: 50px; height: 48px; }
 .guide.pop h2 { font-size: calc(18px * var(--fs)); }
+
+/* 第 109 步 外觀：深綠頁首、奶油底、膠囊按鈕、同分類合併清單 */
+.topbar { background: var(--house); border-bottom: 0; color: #fff; }
+.topbar .link-btn { color: #fff; }
+.topbar .icon-btn { min-width: 40px; min-height: 44px; }
+.hello-row, .store-info {
+  margin: -16px -16px 16px; padding: 6px 16px 12px;
+  background: var(--house); color: #fff;
+  box-shadow: 0 0 0 100vmax var(--house); clip-path: inset(0 -100vmax);
+}
+.hello-row .muted, .store-info .muted, .hello-row .remind-tg { color: var(--on-house); }
+.hello-row .remind-tg { min-height: 40px; }
+.hello-row .tg { background: #5f746d; }
+.hello-row .on .tg { background: var(--on-house); }
+.hello-row .on .tg::after { background: var(--brand); }
+.store-info a { color: var(--on-house); }
+
+.card { border-color: transparent; box-shadow: 0 0 1px rgba(0, 0, 0, .14), 0 1px 1px rgba(0, 0, 0, .24); }
+.card h2 { font-size: calc(20px * var(--fs)); line-height: 1.35; }
+.card h2, .cat-title { color: var(--title); }
+.cat-title { font-size: calc(17px * var(--fs)); }
+.btn { border-radius: 50px; }
+.btn:active { transform: scale(.97); }
+.btn.outline { border-color: var(--brand); color: var(--brand); background: var(--card); }
+.tag.type { background: var(--bg); color: var(--muted); }
+.tag.cut { background: none; padding: 0; color: var(--text); font-size: calc(14px * var(--fs)); font-weight: 600; }
+.store-info .tag.type { background: rgba(255, 255, 255, .14); color: #fff; }
+.store-info .tag.cut { color: #fff; margin-left: 6px; }
+.tag.due { background: var(--warn-soft); color: #5c4300; font-weight: 600; }
+.switch-store { background: var(--card); color: var(--brand); border: 1px solid var(--brand); }
+.chip { min-height: 40px; border-color: var(--brand); color: var(--brand); background: none; font-weight: 600; }
+.search input { border-color: #cfcac0; }
+
+.item-list { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 0 1px rgba(0, 0, 0, .14), 0 1px 1px rgba(0, 0, 0, .24); }
+.item-list .item { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; min-height: 52px; }
+.item-list .item:last-child { border-bottom: 0; }
+.item-list .item .price { display: inline-flex; align-items: center; gap: 10px; }
+.item .count { margin: 0; padding: 1px 10px; }
+.item.picked { background: var(--brand-soft); }
+.item.soldout { opacity: 1; background: #f7f5f1; color: var(--muted); }
+.item.soldout .name { text-decoration: none; }
+
+.bottom-bar:not(.plain) { background: var(--house); border-top: 0; color: #fff; }
+.bottom-bar:not(.plain) .muted { color: var(--on-house); }
+.bottom-bar:not(.plain) .btn.primary { background: #fff; border-color: #fff; color: var(--brand); padding: 0 26px; }
