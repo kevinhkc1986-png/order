@@ -648,7 +648,7 @@
       if (s.open) {
         btns = o
           ? '<button class="btn" data-act="cancel" data-id="' + esc(s.id) + '">取消訂單</button>' +
-            '<button class="btn primary" data-act="menu" data-id="' + esc(s.id) + '">修改訂單</button>'
+            '<button class="btn ' + (draftN ? 'primary' : 'outline') + '" data-act="menu" data-id="' + esc(s.id) + '">修改訂單</button>'
           : '<button class="btn primary" data-act="menu" data-id="' + esc(s.id) + '">' + (draftN ? '繼續點餐' : '開始點餐') + '</button>';
       } else {
         btns = '<button class="btn" data-act="menu" data-id="' + esc(s.id) + '">看菜單</button>';
@@ -656,7 +656,7 @@
       return '<div class="card">' +
         '<div class="row"><span class="tag type">' + esc(s.type) + '</span>' +
         (s.late ? '<span class="tag warn">已截止・行政補單</span>'
-          : s.open ? '<span class="tag open">' + esc(s.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') + '</div>' +
+          : s.open ? '<span class="tag cut">' + esc(s.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') + '</div>' +
         '<h2 style="margin-top:8px">' + esc(s.storeName) + '</h2>' + progressLine(s) + notice + touchLine(s) +
         (o ? '<p class="small">已點 <b>$' + o.total + '</b>　' + payTag(o) + '</p>' : '') +
         (!o && s.spare > 0 ? '<p class="small spare-note">取消的單已付 $' + esc(s.spare) + '，' + (s.open ? '截止前重新點會自動抵用；不點了' : '') + '請找行政退錢</p>' : '') +
@@ -1129,7 +1129,7 @@
 
     var head = '<div class="store-info"><span class="tag type">' + esc(m.session.type) + '</span> ' +
       (m.session.late ? '<span class="tag warn">已截止・行政補單</span>'
-        : m.session.open ? '<span class="tag open">' + esc(m.session.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') +
+        : m.session.open ? '<span class="tag cut">' + esc(m.session.cutoff) + ' 截止</span>' : '<span class="tag">已截止</span>') +
       (publicNote(m.store.note) ? '<p class="small muted">' + esc(publicNote(m.store.note)) + '</p>' : '') + menuImageLinks(m.store.menuImages) + '</div>';
     head += switchStoreHtml(m);
     if (m.myOrder && m.session.open) head += '<div class="notice">修改中・原訂單 $' + m.myOrder.total + '</div>';
@@ -1151,19 +1151,19 @@
       chips + '</div>';
 
     var body = cats.map(function (c, ci) {
-      return '<h3 class="cat-title" id="cat' + ci + '" data-ci="' + ci + '">' + esc(c) + '</h3>' +
+      return '<h3 class="cat-title" id="cat' + ci + '" data-ci="' + ci + '">' + esc(c) + '</h3><div class="item-list">' +
         m.items.filter(function (i) { return i.cat === c; }).map(function (i) {
-          return '<button class="item" data-act="item" data-ci="' + ci + '" data-id="' + esc(i.id) + '" data-q="' + esc((i.name + ' ' + (i.desc || '')).toLowerCase()) + '"' + (m.session.open ? '' : ' disabled') + '>' +
-            '<span><span class="name">' + esc(i.name) + '</span>' + (counts[i.id] ? '<span class="count">' + counts[i.id] + '</span>' : '') +
+          return '<button class="item' + (counts[i.id] ? ' picked' : '') + '" data-act="item" data-ci="' + ci + '" data-id="' + esc(i.id) + '" data-q="' + esc((i.name + ' ' + (i.desc || '')).toLowerCase()) + '"' + (m.session.open ? '' : ' disabled') + '>' +
+            '<span><span class="name">' + esc(i.name) + '</span>' +
             (i.desc ? '<br><span class="desc">' + esc(i.desc) + '</span>' : '') + '</span>' +
-            '<span class="price">$' + i.price + '</span></button>';
+            '<span class="price">' + (counts[i.id] ? '<span class="count">' + counts[i.id] + ' 份</span>' : '') + '$' + i.price + '</span></button>';
         }).join('') +
         sold.filter(function (i) { return i.cat === c; }).map(function (i) {
           return '<button class="item soldout" data-ci="' + ci + '" data-q="' + esc((i.name + ' ' + (i.desc || '')).toLowerCase()) + '" disabled>' +
-            '<span><span class="name">' + esc(i.name) + '</span> <span class="tag">今天售完</span>' +
+            '<span><span class="name">' + esc(i.name) + '</span>' +
             (i.desc ? '<br><span class="desc">' + esc(i.desc) + '</span>' : '') + '</span>' +
-            '<span class="price">$' + i.price + '</span></button>';
-        }).join('');
+            '<span class="price">今天售完</span></button>';
+        }).join('') + '</div>';
     }).join('');
 
     $view.innerHTML = head + tools + body + '<p class="center muted" id="noMatch" hidden>找不到符合的品項</p>';
@@ -1179,6 +1179,7 @@
 
   function showCartBar(label, onClick, disabled, wide) {
     var n = S.cart.reduce(function (s, l) { return s + l.qty; }, 0);
+    $bottom.classList.toggle('plain', !!wide);
     $bottom.innerHTML = '<div class="cd-bar" id="cdBar" hidden></div><div class="inner">' +
       (wide ? '' : '<div class="sum"><span class="small muted">共 ' + n + ' 份</span><br><b>$' + cartTotal() + '</b></div>') +
       '<button class="btn primary' + (wide ? ' send-big' : '') + '" id="bottomBtn"' + (disabled ? ' disabled' : '') + '>' + esc(label) + '</button></div>';
@@ -2543,7 +2544,10 @@
       el.hidden = !hit;
       if (hit) { shown[el.dataset.ci] = true; any = true; }
     });
-    $view.querySelectorAll('.cat-title').forEach(function (el) { el.hidden = !shown[el.dataset.ci]; });
+    $view.querySelectorAll('.cat-title').forEach(function (el) {
+      el.hidden = !shown[el.dataset.ci];
+      if (el.nextElementSibling) el.nextElementSibling.hidden = el.hidden;
+    });
     $view.querySelectorAll('.chip').forEach(function (el) { el.hidden = !shown[el.dataset.i]; });
     var nm = document.getElementById('noMatch');
     if (nm) nm.hidden = any;
