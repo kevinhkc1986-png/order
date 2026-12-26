@@ -392,7 +392,7 @@ html.big .opt { min-height: 50px; }
 html.big .qty button { width: 50px; height: 48px; }
 .guide.pop h2 { font-size: calc(18px * var(--fs)); }
 
-/* 外觀：深綠頁首、奶油底、膠囊按鈕、同分類合併清單 */
+/* 第 109 步 外觀：深綠頁首、奶油底、膠囊按鈕、同分類合併清單 */
 .topbar { background: var(--house); border-bottom: 0; color: #fff; }
 .topbar .link-btn { color: #fff; }
 .topbar .icon-btn { min-width: 40px; min-height: 44px; }

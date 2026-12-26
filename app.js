@@ -1150,6 +1150,7 @@
       '<button class="search-clear" data-act="clearSearch" aria-label="清除搜尋"' + (S.search ? '' : ' hidden') + '>×</button></div>' +
       chips + '</div>';
 
+    // 第 109 步：同分類品項包成一張 .item-list，份數移到價格旁，售完改寫在右邊
     var body = cats.map(function (c, ci) {
       return '<h3 class="cat-title" id="cat' + ci + '" data-ci="' + ci + '">' + esc(c) + '</h3><div class="item-list">' +
         m.items.filter(function (i) { return i.cat === c; }).map(function (i) {
@@ -1179,7 +1180,7 @@
 
   function showCartBar(label, onClick, disabled, wide) {
     var n = S.cart.reduce(function (s, l) { return s + l.qty; }, 0);
-    $bottom.classList.toggle('plain', !!wide);
+    $bottom.classList.toggle('plain', !!wide); // 第 109 步：購物車底列維持白底
     $bottom.innerHTML = '<div class="cd-bar" id="cdBar" hidden></div><div class="inner">' +
       (wide ? '' : '<div class="sum"><span class="small muted">共 ' + n + ' 份</span><br><b>$' + cartTotal() + '</b></div>') +
       '<button class="btn primary' + (wide ? ' send-big' : '') + '" id="bottomBtn"' + (disabled ? ' disabled' : '') + '>' + esc(label) + '</button></div>';
