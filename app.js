@@ -6,6 +6,9 @@
   var CFG = window.APP_CONFIG || {};
   var MAX_QTY = 20;
   var WARN_MIN = 15;
+  var OFF_ID = 'OTHER';
+  var OFF_PRICE_MAX = 500;
+  var OFF_ITEM = { id: OFF_ID, name: '菜單沒有的品項', price: 0, groupIds: [], cat: '' };
 
   var $view = document.getElementById('view');
   var $bottom = document.getElementById('bottom');
@@ -1073,7 +1076,7 @@
 
   function cartFromOrder(d) {
     return d.myOrder ? d.myOrder.lines.map(function (l) {
-      return { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note, stale: !!l.stale, oldName: l.name };
+      return offCopy(l, { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note, stale: !!l.stale, oldName: l.name });
     }) : [];
   }
 
@@ -1150,7 +1153,6 @@
       '<button class="search-clear" data-act="clearSearch" aria-label="清除搜尋"' + (S.search ? '' : ' hidden') + '>×</button></div>' +
       chips + '</div>';
 
-    // 第 109 步：同分類品項包成一張 .item-list，份數移到價格旁，售完改寫在右邊
     var body = cats.map(function (c, ci) {
       return '<h3 class="cat-title" id="cat' + ci + '" data-ci="' + ci + '">' + esc(c) + '</h3><div class="item-list">' +
         m.items.filter(function (i) { return i.cat === c; }).map(function (i) {
@@ -1167,7 +1169,10 @@
         }).join('') + '</div>';
     }).join('');
 
-    $view.innerHTML = head + tools + body + '<p class="center muted" id="noMatch" hidden>找不到符合的品項</p>';
+    var offBtn = m.session.open ? '<div class="item-list off-list"><button class="item offmenu' + (counts[OFF_ID] ? ' picked' : '') + '" data-act="item" data-id="' + OFF_ID + '">' +
+      '<span><span class="name">' + esc(OFF_ITEM.name) + '</span></span>' +
+      '<span class="price">' + (counts[OFF_ID] ? '<span class="count">' + counts[OFF_ID] + ' 份</span>' : '') + '＋</span></button></div>' : '';
+    $view.innerHTML = head + tools + body + '<p class="center muted" id="noMatch" hidden>找不到符合的品項</p>' + offBtn;
     document.getElementById('menuSearch').addEventListener('input', function (e) { applySearch(e.target.value); });
     var sayEl = document.getElementById('sayText');
     if (sayEl) {
@@ -1180,7 +1185,7 @@
 
   function showCartBar(label, onClick, disabled, wide) {
     var n = S.cart.reduce(function (s, l) { return s + l.qty; }, 0);
-    $bottom.classList.toggle('plain', !!wide); // 第 109 步：購物車底列維持白底
+    $bottom.classList.toggle('plain', !!wide);
     $bottom.innerHTML = '<div class="cd-bar" id="cdBar" hidden></div><div class="inner">' +
       (wide ? '' : '<div class="sum"><span class="small muted">共 ' + n + ' 份</span><br><b>$' + cartTotal() + '</b></div>') +
       '<button class="btn primary' + (wide ? ' send-big' : '') + '" id="bottomBtn"' + (disabled ? ' disabled' : '') + '>' + esc(label) + '</button></div>';
@@ -1189,10 +1194,25 @@
   }
 
 
-  function itemOf(id) { return S.menu.items.filter(function (i) { return i.id === id; })[0]; }
+  function itemOf(id) { return id === OFF_ID ? OFF_ITEM : S.menu.items.filter(function (i) { return i.id === id; })[0]; }
+  function isOff(l) { return !!l && l.itemId === OFF_ID; }
+  function offOk(l) {
+    var p = Number(l.price);
+    return !!String(l.name || '').trim() && p >= 1 && p <= OFF_PRICE_MAX && Math.floor(p) === p;
+  }
+  function offCopy(from, to) {
+    if (isOff(from)) { to.name = from.name; to.price = Number(from.price) || 0; }
+    return to;
+  }
+  function lineName(l, item) {
+    if (isOff(l)) return l.name || '';
+    item = item || itemOf(l.itemId);
+    return item ? item.name : (l.oldName || l.itemId);
+  }
   function groupsOf(item) { return item.groupIds.map(function (g) { return S.menu.groups[g]; }); }
 
   function linePrice(l) {
+    if (isOff(l)) return (Number(l.price) || 0) * l.qty;
     var item = itemOf(l.itemId);
     if (!item) return 0;
     var add = 0;
@@ -1232,6 +1252,17 @@
     var item = itemOf(itemId);
     if (!item) return;
     var base = index != null ? S.cart[index] : null;
+    if (itemId === OFF_ID) {
+      draft = { itemId: OFF_ID, optionIds: [], qty: base ? base.qty : 1, note: base ? base.note : '',
+        name: base ? base.name : '', price: base ? String(base.price) : '', index: index, tried: false };
+      S.sayFixing = null;
+      draft.start = draftSig();
+      S.sheetMode = 'item';
+      renderSheet();
+      $sheet.hidden = false;
+      syncBack();
+      return;
+    }
     var ids = base && !base.stale ? base.optionIds.slice() : [];
     if (!base || base.stale) {
       groupsOf(item).forEach(function (g) {
@@ -1248,7 +1279,37 @@
     syncBack();
   }
 
+  function offDraftLine() {
+    return { itemId: OFF_ID, qty: draft.qty, price: Number(draft.price) || 0, name: draft.name };
+  }
+
+  function renderOffSheet() {
+    var bad = draft.tried;
+    $sheetBody.innerHTML =
+      '<div class="row"><h2>' + esc(OFF_ITEM.name) + '</h2></div>' +
+      '<div class="group off-fields' + (bad && !offOk(offDraftLine()) ? ' bad' : '') + '">' +
+      '<input id="offName" type="text" maxlength="20" value="' + esc(draft.name) + '" placeholder="品名，例如：白飯" aria-label="品名">' +
+      '<input id="offPrice" type="number" inputmode="numeric" min="1" max="' + OFF_PRICE_MAX + '" step="1" value="' + esc(draft.price) + '" placeholder="單價" aria-label="單價">' +
+      '</div>' +
+      '<div class="group">' +
+      '<div class="qty"><button data-sact="dec" aria-label="減少">−</button><span>' + draft.qty + '</span><button data-sact="inc" aria-label="增加">＋</button></div></div>' +
+      '<input id="lineNote" type="text" maxlength="50" value="' + esc(draft.note) + '" placeholder="備註" aria-label="備註">' +
+      '<div class="sheet-foot btn-row"><button class="btn" data-sact="close">取消</button>' +
+      '<button class="btn primary" data-sact="save" id="offSave">' + offSaveLabel() + '</button></div>';
+  }
+
+  function offSaveLabel() {
+    return (draft.index != null ? '更新' : '加入購物車') + '　$' + linePrice(offDraftLine());
+  }
+
+  function readOffFields() {
+    var n = document.getElementById('offName'), p = document.getElementById('offPrice');
+    if (n) draft.name = n.value;
+    if (p) draft.price = p.value;
+  }
+
   function renderSheet() {
+    if (draft.itemId === OFF_ID) return renderOffSheet();
     var item = itemOf(draft.itemId);
     var groups = groupsOf(item);
     $sheetBody.innerHTML =
@@ -1276,8 +1337,22 @@
     if (!b) return;
     var noteEl = document.getElementById('lineNote');
     if (noteEl) draft.note = noteEl.value;
+    readOffFields();
     var act = b.dataset.sact;
     if (act === 'close') return closeSheet();
+    if (act === 'save' && draft.itemId === OFF_ID) {
+      draft.name = String(draft.name || '').replace(/\s+/g, ' ').trim();
+      var ol = offDraftLine();
+      if (!offOk(ol)) {
+        draft.tried = true; renderSheet();
+        return toast(!draft.name ? '請填品名' : '單價請填 1～' + OFF_PRICE_MAX + ' 的整數');
+      }
+      var offLine = { itemId: OFF_ID, optionIds: [], qty: draft.qty, note: draft.note.trim(), stale: false, name: ol.name, price: ol.price };
+      if (draft.index != null) S.cart[draft.index] = offLine; else S.cart.push(offLine);
+      closeSheet();
+      toast(draft.index != null ? '已更新' : '已加入購物車');
+      return render();
+    }
     if (act === 'inc') {
       if (draft.qty >= MAX_QTY) return toast('同一行最多 ' + MAX_QTY + ' 份');
       draft.qty += 1;
@@ -1312,6 +1387,12 @@
     }
     renderSheet();
   });
+  $sheetBody.addEventListener('input', function (e) {
+    if (!draft || draft.itemId !== OFF_ID || (e.target.id !== 'offPrice' && e.target.id !== 'offName')) return;
+    readOffFields();
+    var b = document.getElementById('offSave');
+    if (b) b.textContent = offSaveLabel();
+  });
   $sheet.querySelector('[data-close]').addEventListener('click', askCloseSheet);
 
   function closeSheet() { $sheet.hidden = true; syncBack(); }
@@ -1319,7 +1400,9 @@
   function draftSig() {
     var noteEl = document.getElementById('lineNote');
     var note = noteEl && !$sheet.hidden ? noteEl.value : draft.note;
-    return JSON.stringify([draft.optionIds.slice().sort(), draft.qty, String(note || '').trim()]);
+    if (draft.itemId === OFF_ID && !$sheet.hidden) readOffFields();
+    var off = draft.itemId === OFF_ID ? [String(draft.name || '').trim(), String(draft.price || '')] : [];
+    return JSON.stringify([draft.optionIds.slice().sort(), draft.qty, String(note || '').trim()].concat(off));
   }
   function askCloseSheet() {
     if ($sheet.hidden || !draft || S.sheetMode === 'pick' || S.sheetMode === 'proxy') return closeSheet();
@@ -1331,7 +1414,7 @@
   function lineHtml(l, i, editable) {
     var item = itemOf(l.itemId);
     var so = !item && S.menu && (S.menu.soldOut || []).filter(function (x) { return x.id === l.itemId; })[0];
-    var name = item ? item.name : so ? so.name : (l.oldName || l.itemId);
+    var name = isOff(l) ? l.name : item ? item.name : so ? so.name : (l.oldName || l.itemId);
     var price = l.stale ? '' : '$' + (l.sub != null ? l.sub : linePrice(l));
     return '<div class="line' + (l.stale ? ' stale' : '') + '">' +
       '<div class="row"><b>' + esc(name) + ' × ' + l.qty + '</b><b>' + price + '</b></div>' +
@@ -1386,9 +1469,8 @@
     var m = S.menu;
     return [m.session.type + '・' + m.store.name + '（' + m.session.date + '）', '訂購人：' + (S.forId ? S.forName : (m.userName || ''))]
       .concat(S.cart.map(function (l) {
-        var item = itemOf(l.itemId);
         var o = !l.stale && optText(l);
-        return '- ' + (item ? item.name : (l.oldName || l.itemId)) + ' ×' + l.qty + (o ? '（' + o + '）' : '') +
+        return '- ' + lineName(l) + ' ×' + l.qty + (o ? '（' + o + '）' : '') +
           (l.note ? ' 備註：' + l.note : '') + (l.stale ? '' : '　$' + linePrice(l));
       }), ['合計 $' + cartTotal()]).join('\n');
   }
@@ -1420,7 +1502,7 @@
     S.busy = true;
     var btn = document.getElementById('bottomBtn');
     btn.disabled = true; btn.textContent = '送出中…';
-    var lines = S.cart.map(function (l) { return { itemId: l.itemId, optionIds: l.optionIds, qty: l.qty, note: l.note }; });
+    var lines = S.cart.map(function (l) { return offCopy(l, { itemId: l.itemId, optionIds: l.optionIds, qty: l.qty, note: l.note }); });
     var sent = S.cart.map(function (l) { return Object.assign({}, l); });
     var shown = cartTotal();
     api('submit', { sessionId: S.menu.session.id, lines: lines }, function () {
@@ -1663,7 +1745,7 @@
   function plainLines(lines) {
     return lines.map(function (l) {
       var item = itemOf(l.itemId);
-      return { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note || '', name: item ? item.name : (l.oldName || l.name || '') };
+      return offCopy(l, { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note || '', name: item ? item.name : (l.oldName || l.name || '') });
     });
   }
 
@@ -1688,6 +1770,7 @@
   }
 
   function lineValid(l) {
+    if (isOff(l)) return offOk(l);
     var item = itemOf(l.itemId);
     if (!item) return false;
     var all = {};
@@ -1700,8 +1783,8 @@
     var d = readDrafts()[draftKey(S.menu.session.id)];
     if (!d || !S.menu.session.open) return;
     S.cart = d.cart.map(function (l) {
-      return { itemId: l.itemId, optionIds: (l.optionIds || []).slice(), qty: Math.min(MAX_QTY, Math.max(1, Number(l.qty) || 1)),
-        note: l.note || '', stale: !lineValid(l), oldName: l.name };
+      return offCopy(l, { itemId: l.itemId, optionIds: (l.optionIds || []).slice(), qty: Math.min(MAX_QTY, Math.max(1, Number(l.qty) || 1)),
+        note: l.note || '', stale: !lineValid(l), oldName: l.name });
     });
     toast('已帶回上次還沒送出的購物車');
   }
@@ -1743,7 +1826,7 @@
     var ok = 0, bad = 0;
     r.lines.forEach(function (l) {
       if (!lineValid(l)) { bad++; return; }
-      S.cart.push({ itemId: l.itemId, optionIds: l.optionIds.slice(), qty: Math.min(MAX_QTY, Math.max(1, Number(l.qty) || 1)), note: l.note || '', stale: false });
+      S.cart.push(offCopy(l, { itemId: l.itemId, optionIds: (l.optionIds || []).slice(), qty: Math.min(MAX_QTY, Math.max(1, Number(l.qty) || 1)), note: l.note || '', stale: false }));
       ok++;
     });
     if (!ok) return toast('上次點的品項都已下架或變動，請重新選');
@@ -2457,7 +2540,7 @@
     var all = readDrafts();
     var k = draftKey(m.session.id);
     var base = all[k] && all[k].cart ? all[k].cart : (m.myOrder ? m.myOrder.lines.map(function (l) {
-      return { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note || '', name: l.name };
+      return offCopy(l, { itemId: l.itemId, optionIds: l.optionIds.slice(), qty: l.qty, note: l.note || '', name: l.name });
     }) : []);
     lines.forEach(function (l) {
       var it = mItem(m, l.itemId);
